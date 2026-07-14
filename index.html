@@ -3,47 +3,97 @@
 <head>
 <meta charset="UTF-8">
 <title>Outreach Impact Accelerator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <style>
   :root{
-    --bg:#f2f2f4;
     --card:#ffffff;
     --ink:#1f2430;
     --sub:#6b7280;
-    --orange:#e8a06e;
-    --orange-dark:#d97b3e;
-    --blue:#3348a8;
+    --open-color:#2c59b7;
+    --click-color:#eb9f4f;
     --track:#ececec;
+    --top-line:#486ec8;
   }
   *{box-sizing:border-box;}
   body{
     margin:0;
-    background:var(--bg);
-    font-family:'Helvetica Neue', Arial, sans-serif;
+    background:transparent;
+    font-family:'Libre Franklin', Arial, sans-serif;
     color:var(--ink);
     padding:24px 28px 48px;
   }
+  .scorecards{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:16px;
+    margin-bottom:28px;
+  }
+  .scorecard{
+    background:var(--top-line);
+    color:#ffffff;
+    border-radius:10px;
+    padding:18px 16px;
+    text-align:center;
+  }
+  .scorecard .value{
+    font-family:'DM Mono', monospace;
+    font-size:32px;
+    font-weight:500;
+    line-height:1;
+  }
+  .scorecard .label{
+    font-family:'Libre Franklin', Arial, sans-serif;
+    font-size:13px;
+    font-weight:500;
+    margin-top:8px;
+    opacity:0.92;
+  }
+  .legend{
+    display:flex;
+    align-items:center;
+    gap:22px;
+    font-size:13.5px;
+    color:#374151;
+    margin-bottom:20px;
+  }
+  .legend span{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+  }
+  .dot{
+    width:12px;height:12px;border-radius:3px;
+  }
+  .dot.open{background:var(--open-color);}
+  .dot.click{background:var(--click-color);}
   .chart{
     display:flex;
     flex-direction:column;
-    gap:16px;
   }
   .row-block{
-    background:var(--card);
-    border-radius:12px;
-    padding:16px 20px 18px;
-    box-shadow:0 1px 2px rgba(0,0,0,0.04);
+    padding:18px 0 20px;
+    border-bottom:1px solid #e2e2e2;
   }
+  .row-block:last-child{ border-bottom:none; }
   .email-name{
     font-weight:700;
     font-size:15px;
+    color:var(--ink);
+  }
+  .email-name a{
     color:var(--ink);
     text-decoration:underline;
     text-decoration-color:#d8d8d8;
     text-underline-offset:4px;
   }
+  .email-name a:hover{
+    color:var(--click-color);
+    text-decoration-color:var(--click-color);
+  }
   .pending{
-    color:var(--orange-dark);
+    color:var(--click-color);
     font-size:12px;
     font-weight:600;
     margin-left:8px;
@@ -54,6 +104,11 @@
     font-weight:600;
     font-size:13px;
     margin-top:6px;
+  }
+  .subject .label, .preview .label{
+    font-weight:700;
+    color:var(--sub);
+    margin-right:4px;
   }
   .preview{
     color:var(--sub);
@@ -80,11 +135,12 @@
     border-radius:4px 0 0 4px;
     transition:width 0.4s ease;
   }
-  .bar-fill.orange{background:var(--orange);}
-  .bar-fill.blue{background:var(--blue);}
+  .bar-fill.orange{background:var(--open-color);}
+  .bar-fill.blue{background:var(--click-color);}
   .bar-pct{
+    font-family:'DM Mono', monospace;
     font-size:13.5px;
-    font-weight:600;
+    font-weight:500;
     width:40px;
     text-align:right;
     color:var(--ink);
@@ -98,6 +154,26 @@
 </head>
 <body>
 
+<div class="scorecards" id="scorecards">
+  <div class="scorecard">
+    <div class="value" id="sc-audiencia">—</div>
+    <div class="label">Audiencia</div>
+  </div>
+  <div class="scorecard">
+    <div class="value" id="sc-open">—</div>
+    <div class="label">Open Rate promedio</div>
+  </div>
+  <div class="scorecard">
+    <div class="value" id="sc-click">—</div>
+    <div class="label">Click Rate promedio</div>
+  </div>
+</div>
+
+<div class="legend">
+  <span><span class="dot open"></span>Open Rate</span>
+  <span><span class="dot click"></span>Click Rate</span>
+</div>
+
 <div id="chart" class="chart">
   <div class="loading">Cargando datos…</div>
 </div>
@@ -105,27 +181,50 @@
 <script>
   // 1. Reemplaza esta URL por la de tu Google Sheet publicada como CSV
   //    (Archivo -> Compartir -> Publicar en la web -> pestaña "Outreach" -> formato CSV)
-  const CSV_URL = "PEGA_AQUI_TU_URL_CSV_PUBLICADA";
+  const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYJJmI49fYtxeAN3Zc6Be0V26X9Q5BfRTO34gZ20xVccZDM-stdcyKVe9av7lZjMsFE9MqaisILHnV/pub?gid=305284483&single=true&output=csv";
 
   function pct(value) {
-    if (value === "" || value === null || value === undefined || isNaN(value)) return null;
-    const n = parseFloat(value);
+    if (value === "" || value === null || value === undefined) return null;
+    const cleaned = String(value).replace("%", "").trim();
+    if (cleaned === "" || isNaN(cleaned)) return null;
+    const n = parseFloat(cleaned);
     // Soporta tanto 0.45 (fracción) como 45 (ya en %)
     return n <= 1 ? n * 100 : n;
+  }
+
+  function updateScorecards(rows) {
+    const sentRows = rows.filter(row => pct(row["Open Rate"]) !== null);
+
+    const audienciaVals = sentRows
+      .map(row => parseFloat(row["Audiencia"]))
+      .filter(v => !isNaN(v) && v > 0);
+    const audiencia = audienciaVals.length ? Math.max(...audienciaVals) : null;
+
+    const openVals = sentRows.map(row => pct(row["Open Rate"])).filter(v => v !== null);
+    const clickVals = sentRows.map(row => pct(row["Click Rate"])).filter(v => v !== null);
+    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+
+    const openAvg = avg(openVals);
+    const clickAvg = avg(clickVals);
+
+    document.getElementById("sc-audiencia").textContent = audiencia !== null ? Math.round(audiencia) : "—";
+    document.getElementById("sc-open").textContent = openAvg !== null ? Math.round(openAvg) + "%" : "—";
+    document.getElementById("sc-click").textContent = clickAvg !== null ? Math.round(clickAvg) + "%" : "—";
   }
 
   function render(rows) {
     const container = document.getElementById("chart");
     container.innerHTML = "";
 
+    updateScorecards(rows);
+
     // Ordena por fecha de envío
     rows.sort((a, b) => new Date(a["Fecha envío"]) - new Date(b["Fecha envío"]));
 
     rows.forEach(row => {
-      const estado = (row["Estado"] || "").trim().toLowerCase();
-      const isSent = estado === "sent";
-      const openPct = isSent ? pct(row["Open Rate"]) : null;
-      const clickPct = isSent ? pct(row["Click Rate"]) : null;
+      const openPct = pct(row["Open Rate"]);
+      const clickPct = pct(row["Click Rate"]);
+      const isSent = openPct !== null;
 
       const block = document.createElement("div");
       block.className = "row-block";
@@ -134,10 +233,13 @@
         ? `<span class="pending">programado ${row["Fecha envío"] || ""}</span>`
         : "";
 
+      const link = row["Link"] || "#";
+      const nameHtml = `<a href="${link}" target="_blank" rel="noopener">${row["Campaña"] || ""}</a>`;
+
       block.innerHTML = `
-        <div class="email-name">${row["Campaña"] || ""}${pendingTag}</div>
-        <div class="subject">${isSent ? (row["Subject Line"] || "") : "—"}</div>
-        <div class="preview">${isSent ? (row["Preview text"] || "") : "—"}</div>
+        <div class="email-name">${nameHtml}${pendingTag}</div>
+        <div class="subject"><span class="label">Subject:</span>${isSent ? (row["Subject Line"] || "") : "—"}</div>
+        <div class="preview"><span class="label">Preview text:</span>${isSent ? (row["Preview text"] || "") : "—"}</div>
         <div class="bar-row">
           <div class="bar-track"><div class="bar-fill orange" style="width:${openPct ?? 0}%"></div></div>
           <div class="bar-pct">${openPct !== null ? openPct.toFixed(0) + "%" : "—"}</div>
