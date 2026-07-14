@@ -198,11 +198,11 @@
     const audienciaVals = sentRows
       .map(row => parseFloat(row["Audiencia"]))
       .filter(v => !isNaN(v) && v > 0);
-    const audiencia = audienciaVals.length ? Math.max(...audienciaVals) : null;
+    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    const audiencia = avg(audienciaVals);
 
     const openVals = sentRows.map(row => pct(row["Open Rate"])).filter(v => v !== null);
     const clickVals = sentRows.map(row => pct(row["Click Rate"])).filter(v => v !== null);
-    const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
 
     const openAvg = avg(openVals);
     const clickAvg = avg(clickVals);
